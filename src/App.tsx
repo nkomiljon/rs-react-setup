@@ -1,3 +1,6 @@
+import { useState, type FormEvent } from 'react';
+import { SearchBar } from './components/SearchBar';
+import type { Unit } from './types/Units';
 /**
  * Placeholder starting point.
  *
@@ -7,14 +10,29 @@
  * you go, and record each decision in CHANGELOG.md.
  */
 export function App() {
+  const [city, setCity] = useState('');
+  const [units, setUnits] = useState<Unit>('imperial');
+
+  const handleCityChange = (currentCity: string) => {
+    setCity(currentCity);
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+  };
+
+  const handleUnitsChange = (unit: Unit) => {
+    setUnits(unit);
+  };
   return (
     <main>
-      <h1>Weather Dashboard — start here</h1>
-      <p>
-        Open <code>TASK.md</code> for the requirements, then work through them with your AI
-        assistant as a coach (see <code>CLAUDE.md</code>). Log every decision in{' '}
-        <code>CHANGELOG.md</code>.
-      </p>
+      <SearchBar
+        value={city}
+        unitValue={units}
+        onCityChange={handleCityChange}
+        onUnitsChange={handleUnitsChange}
+        onSubmit={handleSubmit}
+      />
     </main>
   );
 }
