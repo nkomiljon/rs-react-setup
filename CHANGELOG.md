@@ -223,3 +223,18 @@
 - **Decision & justification:** Declined by student — chose (b) (literal type in `WeatherData`) but gave no reason. Justification still owed.
 - **Concepts explained:** `(typeof ARR)[number]` gives a union ("one of"), not "all of them"; a request and its response type must describe the same thing.
 - **TODO:** Git: `Weather.ts` and `WeatherData.ts` are untracked, and `openMeteo.ts`/`Geocoding.ts` changed after staging. `SearchBar.test.tsx` has no `expect`. Next: Feature 3 (submit → loading → weather/error) and the custom-hook-vs-inline decision.
+
+## 2026-12-13 — End of session: status of open decisions
+
+- **Did:** Student committed the work so far (`e5f6170`: SearchBar, units, API layer, types). Reconciled the task's decision points against this log.
+- **Options considered:** —
+- **Decision & justification:** Status of each open point:
+  - `useState` vs `useReducer` for saved locations: Unresolved (not student's call) — not reached this session.
+  - Custom hook vs inline for fetch logic: Unresolved (not student's call) — not reached this session (next step, Feature 3).
+  - Test strategy: Deferred by student (see "Test strategy for SearchBar").
+  - Temperature units (`tempC` vs selected units): Deferred by student.
+  - Where `ErrorBoundary` sits: Unresolved (not student's call) — asked once; the conversation moved on and it was not asked again.
+  - Selected place when the input text changes after picking a suggestion: Unresolved (not student's call) — asked; not followed up.
+  - Justifications still owed (Declined by student): autocomplete (C), `App` state placement, units conversion (C+A, then the validating function), units array/type/check placement ("logical" — reason too general), submit flow 1(a)/2(a), geocoding `[]`, one API file, `current` literal type (b).
+- **Concepts explained:** —
+- **TODO:** Next session: Feature 3 (submit → loading → weather/error) starting with the custom-hook-vs-inline decision. `SearchBar.test.tsx` still has no assertions. Commit this log entry.
