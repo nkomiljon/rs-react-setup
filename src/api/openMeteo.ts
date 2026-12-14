@@ -1,9 +1,16 @@
 import type { Geocoding, GeocodingResponse } from '../types/Geocoding';
+import type { Unit } from '../types/Units';
 import type { WeatherResponse } from '../types/Weather';
 import type { WeatherData } from '../types/WeatherData';
 
+type ApiUnit = 'fahrenheit' | 'celsius';
+
 const GEO_CODING_API_URL = 'https://geocoding-api.open-meteo.com/v1/search';
 const WEATHER_API_URL = 'https://api.open-meteo.com/v1/forecast';
+const UNITS_VALUES: Record<Unit, ApiUnit> = {
+  imperial: 'fahrenheit',
+  metric: 'celsius',
+};
 
 export const fetchGeocodingData = async (
   city: string,
@@ -30,7 +37,8 @@ export const fetchWeatherData = async (
   const params = new URLSearchParams({
     longitude: weatherData.longitude.toString(),
     latitude: weatherData.latitude.toString(),
-    current: weatherData.current,
+    current: 'temperature_2m,weather_code',
+    temperature_unit: UNITS_VALUES[weatherData.unit],
   });
 
   const response = await fetch(`${WEATHER_API_URL}?${params.toString()}`, {

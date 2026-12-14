@@ -1,5 +1,7 @@
+import type { Unit } from './Units';
+
 export interface WeatherData {
   latitude: number;
   longitude: number;
-  current: 'temperature_2m,weather_code';
+  unit: Unit;
 }

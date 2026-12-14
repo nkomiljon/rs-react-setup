@@ -6,7 +6,7 @@ import { App } from './App';
 describe('App', () => {
   it('renders the starting SearchBar', () => {
     render(<App />);
-    expect(screen.getByRole('textbox', { name: /city/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /search/i })).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: /city/iu })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /search/iu })).toBeInTheDocument();
   });
 });

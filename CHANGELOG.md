@@ -238,3 +238,285 @@
   - Justifications still owed (Declined by student): autocomplete (C), `App` state placement, units conversion (C+A, then the validating function), units array/type/check placement ("logical" — reason too general), submit flow 1(a)/2(a), geocoding `[]`, one API file, `current` literal type (b).
 - **Concepts explained:** —
 - **TODO:** Next session: Feature 3 (submit → loading → weather/error) starting with the custom-hook-vs-inline decision. `SearchBar.test.tsx` still has no assertions. Commit this log entry.
+
+## 2026-12-14 — Weather fetch logic: inline in App or a custom hook
+
+- **Did:** Decision only. Clarified what TASK.md requires: `useLocalStorage` is the one mandatory custom hook (Feature 5, tested in Feature 8); whether other logic becomes a hook is the task's decision point. Requests must run through `useEffect` (Feature 6), so submit has to change some state the effect depends on rather than call `fetch` directly.
+- **Options considered:** A) `useEffect` + `loading`/`error`/`result` state directly in `App`; B) a custom hook (e.g. `useWeather`) returning `{ data, loading, error }`. Criteria: how big `App` gets (autocomplete needs the same pattern), repeated request/loading/error/abort logic, testing with `renderHook` vs through `App`, readability. Reading: react.dev — Reusing Logic with Custom Hooks; `docs/hooks.md` → Custom Hooks; react.dev — Fetching data with Effects.
+- **Decision & justification:** A (inline in `App`) — "kod kattalashsa, keyin custom hook'ka ajrataman" (start inline, extract to a hook once the code grows).
+- **Concepts explained:** Submit → state change → effect (dependency array) → fetch → cleanup `abort()`; why `city` cannot be the trigger (it changes on every keystroke).
+- **TODO:** Which state submit changes to trigger the effect (asked, not answered yet). Revisit hook extraction when autocomplete is added.
+
+## 2026-12-14 — Search trigger: a state that changes only on submit
+
+- **Did:** Student renamed the input state to `searchBarValue` (changes on every keystroke). `city` is now set only in `handleSubmit` (`setCity(searchBarValue)`). A temporary `useEffect(..., [city])` with `console.log` confirms the effect runs on submit, not while typing. Lint `consistent-function-scoping` on `handleSubmit` is gone because it now reads state. Types, lint (warnings only) and format pass.
+- **Options considered:** Trigger state: the submitted city as a string; a `{ city, unit }` snapshot object; a counter. Criteria: re-searching the same city, whether changing units without submitting should refetch, the exhaustive-deps rule, clarity. The student found these hard to compare, so the step was simplified to an experiment (effect on `[city]` logs on every keystroke).
+- **Decision & justification:** Submitted city stored as a string — student found it through the experiment, no separate reason stated.
+- **Concepts explained:** An effect runs when a value in its dependency array changes (`Object.is`: strings by value, objects by reference). Updating state from an event handler works the same as in `handleCityChange`.
+- **TODO:** Same city searched twice does not rerun the effect. How units join the trigger. Replace `console.log` with the geocoding → forecast fetch, loading/error state and abort cleanup. Rename the stale placeholder comment in `App.tsx`.
+
+## 2026-12-14 — Units join the search trigger
+
+- **Did:** Split units into `unitValue` (what the select shows, changes immediately) and `unit` (set only in `handleSubmit`). The effect now depends on `[city, unit]`, so changing the select without pressing Search no longer triggers it. Student found the bug themselves (units in the deps fired the effect on every select change). Types and format pass; lint warns `no-shadow` (`unit` parameter in `handleUnitsChange`).
+- **Options considered:** 1) a separate "submitted units" state, like `city`; 2) one `{ city, unit }` object set on submit (a new object on each submit also re-runs the effect for the same city). Criteria: same pattern as `city`, whether re-searching the same city should refetch.
+- **Decision & justification:** Declined by student — chose 1 (separate state) but gave no reason. Justification still owed.
+- **Concepts explained:** A value in the dependency array that changes outside submit triggers the effect; it is the same problem as `searchBarValue` vs `city`.
+- **TODO:** Fix `no-shadow`. The effect runs once on mount with an empty `city` (needs a guard before fetching). Replace `console.log` with the fetch, loading/error state and abort cleanup.
+
+## 2026-12-14 — First fetch effect: geocoding on submit
+
+- **Did:** The effect on `[city, unit]` creates an `AbortController`, returns early when `city` is empty, calls `fetchGeocodingData(city, signal)` from an inner `async` function and logs the result, and returns `() => abortController.abort()` as cleanup. Fixed two logic bugs: the guard `!city && !unit` never fired because `unit` is always set, and the cleanup had been returned from inside the async function, where React never sees it. Types and format pass; lint warns about an extra dependency (`unit` is not used in the effect yet).
+- **Options considered:** —
+- **Decision & justification:** No new decision (implements the "inline in App" choice).
+- **Concepts explained:** Truth table for the `&&` guard. React only takes a cleanup that the effect itself returns. An async function cannot be passed to `useEffect` directly. Once abort works, `fetch` throws `AbortError`, so it needs a `catch`.
+- **TODO:** `try/catch` with `AbortError` ignored, `loading`/`error` state, forecast call (which will use `unit`), showing the result.
+
+## 2026-12-14 — Loading/error state and stale-request protection
+
+- **Did:** Added `loading` and `geocodingError` state. The effect clears the old error at the start, sets the error in `catch` (`AbortError` skipped), and in `finally` turns `loading` off only when `!abortController.signal.aborted`, so a cancelled request can no longer switch off the loading state of the newer one. Both states are rendered (`Loading...`, `Error: …`). No TS or lint errors (warnings: `no-useless-return`, extra dependency `unit`, `App` over 50 lines). Format and tests pass.
+- **Options considered:** —
+- **Decision & justification:** No new decision.
+- **Concepts explained:** `finally` always runs, even after `return` in `catch`. `abort()` (a command) vs `signal.aborted` (a question). Why `setError(null)` in `finally` erased every error. Conditional rendering with `&&`; `role="alert"` for errors.
+- **TODO:** Forecast call after geocoding (uses `unit`, clears the extra-dependency warning); the "no city found" case; result state and display; a human-readable error message; `role="alert"`. Lint `max-lines-per-function` is the point to revisit the custom-hook extraction.
+
+## 2026-12-14 — Explain-back: the `signal.aborted` check in `finally`
+
+- **Did:** No code. Student explained the guard in their own words.
+- **Options considered:** —
+- **Decision & justification:** — (explain-back). Student: "request abort bo'lganda `catch`da `return` qilsa ham `finally` baribir ishlayveradi" (even if `catch` returns on abort, `finally` still runs). Mechanism correct; the effect on the user (the newer request's "Loading…" disappears too early) was not yet stated.
+- **Concepts explained:** —
+- **TODO:** Student to state what the user would see without the guard.
+
+## 2026-12-14 — Explain-back completed: what the user would see
+
+- **Did:** No code.
+- **Options considered:** —
+- **Decision & justification:** — (explain-back). Student: "Loading yo'qolib qoladi, lekin London hali yuklanmoqda" (without the guard, "Loading…" disappears while the London request is still running).
+- **Concepts explained:** Race condition between an aborted request and the newer one.
+- **TODO:** Forecast step: what the user sees when no city is found.
+
+## 2026-12-14 — "City not found" in the UI
+
+- **Did:** Decision only.
+- **Options considered:** (a) show it as an error (e.g. "City «Qwxyz» not found"); (b) a separate "no results" state that is not an error; (c) show nothing. Criteria: whether the user understands their typo, consistency with the API layer returning `[]` as a result, whether new state is needed.
+- **Decision & justification:** (a) — "foydalanuvchi xatosini tushunishi uchun" (so the user understands their mistake).
+- **Concepts explained:** The same `[]` can be "a result" in the API layer and "an error" in the UI; each layer decides for itself.
+- **TODO:** Implement it in the effect, then call the forecast with the first match and store the result.
+
+## 2026-12-14 — Fetch logic moves to a custom hook (revisits the "inline in App" decision)
+
+- **Did:** Decision only, before adding the forecast request. Lint `max-lines-per-function` reports `App` at 66 lines (limit 50).
+- **Options considered:** Same as "Weather fetch logic: inline in App or a custom hook": A) keep it inline; B) a custom hook in `src/hooks/`. Criteria: `App` size, repeated fetch/loading/error/abort pattern (autocomplete will need it too), testing with `renderHook`, readability.
+- **Decision & justification:** Switched from A to B — "App komponent kengayib ketyapti" (the App component is growing too large); this is the trigger the student set when choosing A.
+- **Concepts explained:** Rules of Hooks (name starts with `use`, call only at the top level of a component or another hook).
+- **TODO:** Design the hook's signature: its name, its inputs, and what it returns.
+
+## 2026-12-14 — Hook name
+
+- **Did:** Created `src/hooks/useWeather.ts` (removed `hooks/.gitkeep`) and copied the geocoding effect with its loading/error state into it. Not yet wired: the exported function is still named `useOpenMeteo`, it returns nothing, and `App` still has its own copy of the effect. Lint error in `App`: `jsx-a11y/prefer-tag-over-role` (`<p role="status">` → `<output>`).
+- **Options considered:** `useWeather`, `useWeatherSearch`, `useCityWeather`, `useGeocoding`. Criteria: the name should say what the hook returns and what it responds to, not which provider it uses (the provider name stays in `api/openMeteo.ts`); the final purpose once the forecast is added; keeping it distinct from a future autocomplete hook.
+- **Decision & justification:** `useWeather` — "weather ma'lumotlarni qaytarishi kerak" (it must return weather data).
+- **Concepts explained:** `.ts` vs `.tsx` for hooks; `role="alert"` for errors vs `role="status"` for loading.
+- **TODO:** Rename the export, return `{ loading, error }`, delete the effect and its state from `App`, call the hook in `App`, fix the `<output>` lint error.
+
+## 2026-12-14 — `useWeather` wired into App
+
+- **Did:** `App` now calls `useWeather(city, unit)` and renders `geocodingLoading` (`<output>`) and `geocodingError` (`role="alert"`); the old effect and its state were removed from `App`, so the `max-lines-per-function` warning is gone. The hook handles "nothing found" (sets an error and returns early, which fixed `data[0]` being `undefined`) and stores the first match in `geocodingData`. `units` was removed from the effect's deps. Remaining TS/lint errors: `geocodingData` is not used in `App`; the `units` parameter is not used in the hook.
+- **Options considered:** —
+- **Decision & justification:** No new decision.
+- **Concepts explained:** Without `return`, code after an `if` keeps running. By default TypeScript types `data[0]` as the element type even for an empty array.
+- **TODO:** Both errors depend on the forecast step and on the deferred temperature-units decision, which is now blocking.
+
+## 2026-12-14 — Search flow: one hook with chained requests or two hooks
+
+- **Did:** Decision only. Clarified that per-item refetch (TASK Features 4/6) needs only the forecast, since a saved location already has coordinates, and that `fetchWeatherData` is already a standalone API function. Hooks cannot be called inside `.map()` or conditions, so per-item refetch will need either one component per item or a reducer-managed list (the coming `useState`/`useReducer` decision).
+- **Options considered:** 1) one hook, one effect: `await` geocoding then `await` forecast (one abort, one loading, one catch); 2) one hook, two chained effects; 3) two hooks (`useGeocoding` + a forecast hook) connected in `App`. Criteria: reuse for refetch, loading states the user needs, cancellation, chained effects being hard to follow, testability, which one the student can explain. Reading: react.dev — You Might Not Need an Effect (chains of computations); Lifecycle of Reactive Effects (one effect per process). The student was guided with yes/no questions (refetch needs no geocoding → forecast must be usable on its own).
+- **Decision & justification:** 3 (two separate hooks) — "chalkashliklardan saqlaydi" (keeps things from getting tangled).
+- **Concepts explained:** Several effects in one hook are allowed; chained effects are discouraged. Rules of Hooks forbid calling hooks in loops.
+- **TODO:** Rename the current hook to match what it does (geocoding only). Decide the temperature units (needed for the forecast hook's signature). Write the forecast hook and connect both in `App`.
+
+## 2026-12-14 — Geocoding hook renamed, forecast hook drafted
+
+- **Did:** The geocoding hook is now `useGeocoding(city)`, and the unused `units` parameter was dropped because geocoding does not depend on units. A first draft of the forecast hook `useWeather(longitude, latitude, units)` was added and called from `App` with `geocodingData?.longitude ?? 0`. Open issues:
+  - TS2739: `fetchWeatherData({})` is called without coordinates.
+  - `weatherData` is not used in `App`.
+  - `units` sits in the deps but is not used inside the effect (lint: extra dependency).
+  - There is no guard against running without coordinates, so a request for (0, 0) goes out on mount.
+  - The returned coordinates are compared to the requested ones with `!==`.
+- **Options considered:** Naming criterion from the earlier entry: the name says what the hook does.
+- **Decision & justification:** `useGeocoding` — the hook only turns a city name into coordinates.
+- **Concepts explained:** A parameter that no code reads is a sign that the decision behind it has not been made.
+- **TODO:** Temperature-units decision (now reached; see the next entry). Fix the open issues above.
+
+## 2026-12-14 — Who owns the static `current` query parameter
+
+- **Did:** Decision only. The fix comes next: drop `current` from the `WeatherData` input type, set it inside `fetchWeatherData`, and pass only the coordinates from `useWeather`.
+- **Options considered:** 1) the hook passes `current` on every call; 2) the API function in `api/openMeteo.ts` sets it itself and the hook passes only coordinates. Criterion: does the hook need to know which fields the API requests, or is that the API layer's job? It was noted that the `current` type is a literal that allows only one value.
+- **Decision & justification:** 2 — "current bu static qiymat, uni hookda berib yuborish kerak emas" (current is a static value, so the hook does not need to pass it).
+- **Concepts explained:** A literal type allows exactly one value. Static values and dynamic values (the selected units) belong in different places.
+- **TODO:** Temperature-units decision (a: fetch in Celsius and convert / b: fetch in the selected units) is still open.
+
+## 2026-12-14 — Remove the coordinate-match check in `useWeather`
+
+- **Did:** Decision only (the student will remove the check). A real request for London sent `51.50853, -0.12574` and got back `51.51147, -0.13078308`, because Open-Meteo snaps coordinates to its grid. The strict `!==` comparison would therefore show an error on almost every search.
+- **Options considered:** Keep the check, or rely on the existing abort-on-cleanup. The student was walked through the "London then Paris" race with yes/no questions: does an aborted response ever reach `setWeatherData`?
+- **Decision & justification:** Remove it — "abort bo'lsa catchga tushadi, tekshiruv kerak emas" (when aborted, it falls into catch, so the check is not needed).
+- **Concepts explained:** The effect's cleanup runs before the next run; `abort()` makes the pending `fetch` reject with `AbortError`. An API can return normalized values, so outputs should not be compared to inputs with strict equality.
+- **TODO:** Guard against the (0, 0) request when there are no coordinates yet. Fix the `wather` typo. Temperature-units decision (a/b) is still open.
+
+## 2026-12-14 — How `useWeather` knows there are no coordinates yet
+
+- **Did:** `useWeather` now takes `longitude: number | null, latitude: number | null` and returns early when either is `null`. Two follow-ups were found in review:
+  - The guard sits inside `try`, after `setWeatherLoading(true)`.
+  - `App` still passes `?? 0`, so `null` never reaches the hook.
+- **Options considered:** 1) nullable parameters plus an early return; 2) an `enabled` flag; 3) a conditionally rendered child component that calls the hook. Criteria: `0` must stay a valid coordinate; reuse for saved-item refetch; consistency with `useGeocoding`; how easy it is to explain. Reading: `docs/hooks.md` → Basic Hooks (`useEffect`); react.dev → Rules of Hooks.
+- **Decision & justification:** 1 — "useGeocoding bilan bir xil uslubda" (same style as useGeocoding).
+- **Concepts explained:** Hooks cannot be called conditionally, but components can be rendered conditionally. `0` is a real coordinate, so it cannot mean "no value".
+- **TODO:** Move the guard so it runs before any state updates. Pass `null` from `App` instead of `0`. Temperature-units decision (a/b) is still open.
+
+## 2026-12-14 — `useWeather` guard fixed
+
+- **Did:** `App` passes `geocodingData?.longitude` / `?.latitude` directly, and the hook takes `number | undefined`, so the request for (0, 0) is gone. The `undefined` guard moved to the top of the effect, before the async function, the same way as in `useGeocoding`, so no state changes when there are no coordinates. The formatter was run.
+- **Options considered:** —
+- **Decision & justification:** No new decision. The student used `undefined` instead of `null` because optional chaining already produces `undefined`.
+- **Concepts explained:** `?.` returns `undefined`, and `?? 0` hides that. An early return before the async function avoids needless state updates.
+- **TODO:** Temperature-units decision (a/b) is now blocking, because `unit` in `App` is unused. Display `weatherData`.
+
+## 2026-12-14 — Temperature units: fetch in the selected units
+
+- **Did:** Decision only. Together with the student, the forecast endpoint was called with three values of `temperature_unit`: `imperial` returns 400 ("invalid String value imperial"), `fahrenheit` returns 35.2 °F, `celsius` returns 1.8 °C. The student read the response: the value is in `current.temperature_2m`, its unit in `current_units`, and the data updates every 15 minutes (`interval: 900`).
+- **Options considered:** (a) always request Celsius and convert to °F for display; (b) send the selected unit in the request (`imperial` → `fahrenheit`, `metric` → `celsius`) and refetch when it changes. Criteria: TASK Feature 3 "in the selected units"; Feature 4 `SavedLocation.weather.tempC` and the per-location `units`; whether changing units should trigger a request. Reading: `docs/TASK.md` Features 2–4.
+- **Decision & justification:** (b) — "UIda qaysi option select bo'lgan bo'lsa, o'shanda qiymat kerak" (the value is needed in whichever unit is selected in the UI).
+- **Concepts explained:** UI values (`imperial`/`metric`) and API values (`fahrenheit`/`celsius`) are different vocabularies, so a mapping is needed. Reading a response means reading the value together with its unit. °F to °C conversion.
+- **TODO:**
+  - Add `units` back to `useWeather` and its deps, and to `fetchWeatherData`.
+  - Decide where the `Unit` → API mapping lives.
+  - Open for Feature 4: with (b), `tempC` will hold °F for imperial locations; decide how to reconcile this with the fixed `SavedLocation` shape.
+
+## 2026-12-14 — Unit-to-API mapping in the API layer
+
+- **Did:** `api/openMeteo.ts` has a plain object `UNITS_VALUES` (`imperial → fahrenheit`, `metric → celsius`) used for `temperature_unit`. `WeatherData` now carries `unit: Unit`, so `current` is no longer in the type. `useWeather(longitude, latitude, unit)` passes it and has `unit` in its deps. `App` passes the submitted `unit`, so the "unused `unit`" error is gone. Checks: format clean; the only error left is `weatherData` unused in `App` (display step).
+- **Options considered:** Where the mapping lives: `api/openMeteo.ts`, `utils/`, or the hook. Criterion: which layer should know the API's vocabulary (compare with the earlier `current` decision). How to type it: a `Record<Unit, …>` was mentioned as an option.
+- **Decision & justification:** `api/openMeteo.ts` with a plain object. Declined by student — chose the location but gave no reason when asked. Justification still owed.
+- **Concepts explained:** `Record<K, V>` as a typed dictionary. Widening: without annotations the object's values are typed as `string`.
+- **TODO:**
+  - Optional hardening of the mapping's types.
+  - Display `weatherData` in `App`.
+  - `tempC` vs °F is still open for Feature 4.
+
+## 2026-12-14 — Typing the unit mapping
+
+- **Did:** Added `type ApiUnit = 'fahrenheit' | 'celsius'` in `types/Units.ts`. `UNITS_VALUES` is annotated as `Record<Unit, ApiUnit>`, so a misspelled value or a missing key is now a compile error. Format is clean; the only error left is `weatherData` unused in `App`.
+- **Options considered:** 1) `as const` alone; 2) an annotation `Record<Unit, ApiUnit>`; 3) `satisfies Record<Unit, ApiUnit>`. Criteria: does it catch a typo like `'farenheit'`; does it catch a missing key when `UNITS` grows; readability. Reading: TS Handbook → Utility Types (`Record`); TS 4.9 → `satisfies`. Coach's correction: `as const` narrows values but does not validate them, so a target type is needed.
+- **Decision & justification:** 2 (annotation). Declined by student — no reason given yet. Justification still owed.
+- **Concepts explained:** Narrowing (`as const`) is not the same as validating against a type. `Record<K, V>` enforces every key and every value type.
+- **TODO:**
+  - `ApiUnit` lives in `types/Units.ts`, next to the UI type; check this against the earlier "API vocabulary belongs to the API layer" reasoning.
+  - Display `weatherData`.
+
+## 2026-12-14 — Typing the unit mapping: justification and `ApiUnit` location
+
+- **Did:** Moved `ApiUnit` from `types/Units.ts` into `api/openMeteo.ts` as a module-local type (not exported). `pnpm format` fails on that line because it uses double quotes.
+- **Options considered:** Keep `ApiUnit` in `types/` or keep it in the API module (see the previous entry's TODO).
+- **Decision & justification:** Annotation `Record<Unit, ApiUnit>` (resolves the reason still owed in the previous entry) — "type larni tekshirish uchun" (to check the types). `ApiUnit` moved into `openMeteo.ts`, because only the API layer uses it.
+- **Concepts explained:** A type that is used in only one module can stay local and unexported.
+- **TODO:** Run `pnpm format:fix`. Display `weatherData`. The reason for the "mapping lives in `api/`" choice is still owed.
+
+## 2026-12-14 — WeatherCard plan
+
+- **Did:** Planning only. Reviewed what TASK says about the result (lines 9, 63, 71–72, 76, 90, 127): show current weather in a results area, and the result must be saveable later. TASK does not fix the exact fields.
+- **Options considered:** Fields to show; props shape (the whole `WeatherResponse` vs separate values); when the card shows (loading / error / nothing searched yet).
+- **Decision & justification:** Show the city name, temperature, unit symbol (°F/°C) and weather code. `WeatherCard` takes separate props (`city`, `temperature`, unit symbol, `code`). Show loading text while loading and "no data" text when there is nothing to show. Declined by student — no reason given for separate props vs the whole response object. Justification still owed.
+- **Concepts explained:** —
+- **TODO:**
+  - Map each prop to its source field.
+  - Decide what shows on error.
+  - Decide what shows when a new search fails or is loading while old `weatherData` is still in state.
+  - Prop naming convention (camelCase).
+
+## 2026-12-14 — WeatherCard component
+
+- **Did:** Added `components/WeatherCard.tsx`, a stateless component with props `city`, `temperature`, `temperatureUnit` and `weatherCode` (camelCase now). It renders the city as `<h2>`, the temperature with its unit, and the raw weather code. It is not rendered in `App` yet. Prop sources agreed with the student:
+  - `geocodingData.name`
+  - `weatherData.current.temperature_2m`
+  - `weatherData.current_units.temperature_2m`, so no second mapping is needed because the API returns the symbol
+  - `weatherData.current.weather_code`
+
+  Format check fails on 2 files.
+
+- **Options considered:** Stale data when a new search fails or loads: A) the hook clears `weatherData`; B) `App` hides the card; C) keep the old card. Criteria: a card must not contradict the error; whether the hook or the UI owns the fix; the future Save button; reuse of `useWeather` for refetch.
+- **Decision & justification:** C ruled out by the student ("bunday shahar topilmadi degan xabar chiqishi kerak" — a "city not found" message should appear, not the old card). A vs B: Unresolved — asked, no answer yet.
+- **Concepts explained:** Nested JSON paths (`current` vs `current_units`); IntelliSense on the `WeatherResponse` type.
+- **TODO:** Decide A vs B (this blocks rendering the card in `App`). Run `pnpm format:fix`.
+
+## 2026-12-14 — Stale weather data: the hook clears it
+
+- **Did:** Decision only. This resolves the A vs B question left Unresolved in the previous entry.
+- **Options considered:** A) `useWeather` clears `weatherData` on a new search or when there are no coordinates; B) `App` hides the card while loading or on error. (C was ruled out earlier.) Criteria: a card must not contradict the error; whether the hook or the UI owns the fix; the future Save button; reuse of `useWeather` for refetch.
+- **Decision & justification:** A — "refetchda ham eski ma'lumot qolmasin" (so stale data is not left behind on refetch either).
+- **Concepts explained:** Fixing the state at its source vs. hiding it at every place it is rendered.
+- **TODO:** Find every code path in `useWeather` where `weatherData` must become `null`. Check whether `useGeocoding` has the same stale-data problem. Then render `WeatherCard` in `App`.
+
+## 2026-12-14 — `useWeather` clears stale data on a new request
+
+- **Did:** Added `setWeatherData(null)` inside the async function, next to `setWeatherError(null)`, so a new request (new city or new units) clears the old result. First attempts put a `setState` in the effect body before the early return; lint (`react(set-state-in-effect)`) rejects that. The coach had suggested that placement and corrected it. Checks: tsc clean, lint clean (warnings only), format clean, tests green. `App` renders `WeatherCard` with `city={geocodingData?.name}`, and `city` was made optional (`city?`) to silence TS.
+- **Options considered:** —
+- **Decision & justification:** No new decision (implements A from the earlier entry).
+- **Concepts explained:** A synchronous `setState` in the effect body causes cascading renders. A `setState` inside the async work is allowed. Lint suggests deriving the value during render instead.
+- **TODO:** Handle the no-coordinates path ("Asdfgh" → geocoding `null` → the effect returns early, so `weatherData` keeps the old city) by deriving during render. Make `city` required again.
+
+## 2026-12-14 — Hiding stale weather when there are no coordinates
+
+- **Did:** Decision only. Next: render `WeatherCard` only when both `geocodingData` and `weatherData` exist, and make `city` a required prop again.
+- **Options considered:** 1) the hook derives `weatherData` as `null` in its return when the coordinates are `undefined`; 2) the `App` render condition requires both `geocodingData` and `weatherData`. Criteria: lint forbids a synchronous `setState` in the effect body, so the value is derived during render; whether TS can then narrow `geocodingData.name` to `string`.
+- **Decision & justification:** 2 — "city? ham kerak bo'lmaydi" (the optional `city?` is no longer needed).
+- **Concepts explained:** Deriving during render instead of syncing state in an effect. `&&` narrowing lets TS treat `geocodingData` as non-null inside the condition.
+- **TODO:** Implement it. Then address the `max-lines-per-function` warning on `App`, and commit.
+
+## 2026-12-14 — Card rendering and `useGeocoding` stale data
+
+- **Did:**
+  - `App` renders `WeatherCard` only when both `geocodingData` and `weatherData` exist, and passes `geocodingData.name` (no `?.`).
+  - `WeatherCard` has a required `city: string` again.
+  - `useGeocoding` now calls `setGeocodingData(null)` at the start of each request, so a failed search (for example a network error) no longer leaves the previous city's coordinates behind.
+
+  Checks: tsc clean, lint has warnings only, format clean, tests green.
+
+- **Options considered:** —
+- **Decision & justification:** No new decision (implements the earlier "derive in render" and "hook clears stale data" choices).
+- **Concepts explained:** TS narrowing through `&&` in JSX. The same stale-data rule applies to every fetching hook.
+- **TODO:**
+  - Manual browser check (London → Asdfgh → switch units).
+  - `setGeocodingData(null)` in the empty-results branch is now redundant.
+  - Lint warnings: `no-useless-return` and `max-lines-per-function` on `App`.
+  - Commit.
+
+## 2026-12-14 — Search flow verified in the browser
+
+- **Did:** The student ran `pnpm dev` and checked three scenarios:
+  - London (imperial) → 34.5 °F;
+  - "Asdfgh" → only the "not found" error, with no card;
+  - London (metric) → 1.4 °C.
+
+  34.5 °F ≈ 1.4 °C, which confirms the same reading in both units. This completes Feature 3: fetch on submit in the selected units, loading, readable error, result display.
+
+- **Options considered:** —
+- **Decision & justification:** No new decision.
+- **Concepts explained:** Manual verification with concrete inputs and expected outputs.
+- **TODO:** Commit the work. Lint warnings: `no-useless-return` and `max-lines-per-function` on `App`. Human-readable HTTP error messages. Next feature: saved locations (`useState` vs `useReducer` decision).
+
+## 2026-12-14 — Concept check: where `setState` belongs
+
+- **Did:** Concept discussion, no code change. The coach corrected an earlier claim: an async function runs synchronously until its first `await`, so `setWeatherData(null)` inside it is not actually "later". The `set-state-in-effect` lint rule is a heuristic that flags `setState` written directly in the effect body.
+- **Options considered:** `setState` in an event handler vs in the effect body vs in the async work started by the effect.
+- **Decision & justification:** Explained back by the student: "Event handlerda, chunki o'zgarishni click o'zi keltirib chiqaradi" (in the event handler, because the click itself causes the change).
+- **Concepts explained:** Cascading renders (render → effect `setState` → render again); derive during render; event handlers as the first choice for updates caused by the user; why clearing stays inside the hook here (the state lives in the hook, and refetch has no click of its own).
+- **TODO:** Commit.
+
+## 2026-12-14 — `no-useless-return` in the hooks' catch blocks
+
+- **Did:** In both hooks the abort check is now a separate guard: `const isAbortError = …; if (isAbortError) return;`, followed by the `Error` / unknown branches. The `return` now skips real code, so the warning is gone. Checks: tsc clean, lint has only `max-lines-per-function` on `App`, format clean, tests green.
+- **Options considered:** 1) remove the `return` and leave an empty block; 2) invert the condition; 3) an early-return guard followed by the other cases. Criterion: readability; apply the same choice in both hooks.
+- **Decision & justification:** 3, with a named `isAbortError` variable. No reason given beyond the coach's "which is clearest to you" prompt. Declined by student — justification still owed.
+- **Concepts explained:** A `return` at the end of the last executed branch does nothing; `finally` runs regardless.
+- **TODO:** The `isAbortError` check is duplicated in both hooks (a possible small util later). `max-lines-per-function` on `App`. Commit.
