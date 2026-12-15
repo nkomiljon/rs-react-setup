@@ -1,3 +1,5 @@
+import { CrashTestButton } from './components/CrashTestButton';
+import { Main } from './components/Main';
 /**
  * Placeholder starting point.
  *
@@ -8,13 +10,15 @@
  */
 export function App() {
   return (
-    <main>
-      <h1>Weather Dashboard — start here</h1>
-      <p>
-        Open <code>TASK.md</code> for the requirements, then work through them with your AI
-        assistant as a coach (see <code>CLAUDE.md</code>). Log every decision in{' '}
-        <code>CHANGELOG.md</code>.
-      </p>
-    </main>
+    <div>
+      <header className="app-header">
+        <h1>🌦️ Weather</h1>
+        <p>Search a city, check the weather, save it for later.</p>
+      </header>
+      <Main />
+      <footer>
+        <CrashTestButton />
+      </footer>
+    </div>
   );
 }
