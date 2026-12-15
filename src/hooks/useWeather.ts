@@ -1,14 +1,14 @@
 import { useEffect, useState } from 'react';
-import type { WeatherResponse } from '../types/Weather';
 import { fetchWeatherData } from '../api/openMeteo';
-import type { Unit } from '../types/Units';
+import type { Units } from '../types/Units';
+import type { Weather } from '../types/SavedLocation';
 
 export const useWeather = (
   longitude: number | undefined,
   latitude: number | undefined,
-  unit: Unit,
+  unit: Units,
 ) => {
-  const [weatherData, setWeatherData] = useState<WeatherResponse | null>(null);
+  const [weatherData, setWeatherData] = useState<Weather | null>(null);
   const [weatherError, setWeatherError] = useState<string | null>(null);
   const [weatherLoading, setWeatherLoading] = useState(false);
 

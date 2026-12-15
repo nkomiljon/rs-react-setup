@@ -1,5 +1,5 @@
-import { UNITS, type Unit } from '../types/Units';
+import { UNITS, type Units } from '../types/Units';
 
-export const isUnit = (value: string): value is Unit => {
+export const isUnit = (value: string): value is Units => {
   return (UNITS as readonly string[]).includes(value);
 };

@@ -1,7 +1,7 @@
-import type { Unit } from './Units';
+import type { Units } from './Units';
 
 export interface WeatherData {
   latitude: number;
   longitude: number;
-  unit: Unit;
+  unit: Units;
 }

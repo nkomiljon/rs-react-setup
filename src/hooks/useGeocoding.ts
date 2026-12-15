@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
 import { fetchGeocodingData } from '../api/openMeteo';
-import type { Geocoding } from '../types/Geocoding';
+import type { Place } from '../types/Pleace';
 
 export const useGeocoding = (city: string) => {
-  const [geocodingData, setGeocodingData] = useState<Geocoding | null>(null);
+  const [geocodingData, setGeocodingData] = useState<Place | null>(null);
   const [geocodingError, setGeocodingError] = useState<string | null>(null);
   const [geocodingLoading, setGeocodingLoading] = useState(false);
 
@@ -18,11 +18,11 @@ export const useGeocoding = (city: string) => {
       setGeocodingData(null);
       try {
         const data = await fetchGeocodingData(city, abortController.signal);
-        if (data.length === 0) {
+        if (!data) {
           setGeocodingError('No results found for the specified city.');
           return;
         }
-        setGeocodingData(data[0]);
+        setGeocodingData(data);
       } catch (error) {
         const isAbortError = error instanceof DOMException && error.name === 'AbortError';
         if (isAbortError) return;

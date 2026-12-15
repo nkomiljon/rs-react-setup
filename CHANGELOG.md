@@ -520,3 +520,391 @@
 - **Decision & justification:** 3, with a named `isAbortError` variable. No reason given beyond the coach's "which is clearest to you" prompt. Declined by student — justification still owed.
 - **Concepts explained:** A `return` at the end of the last executed branch does nothing; `finally` runs regardless.
 - **TODO:** The `isAbortError` check is duplicated in both hooks (a possible small util later). `max-lines-per-function` on `App`. Commit.
+
+## 2026-12-14 — Saved locations: `useState` vs `useReducer`
+
+- **Did:** Decision only. The student listed the five ways the list changes: add (Save), remove, refetch start (`status: 'loading'`), refetch success (`status: 'success'` plus `weather`), refetch error (`status: 'error'` plus `error`). The last three change a single item by `id`.
+- **Options considered:** `useState` (a `setLocations(...)` call in each handler or effect) vs `useReducer` (all transitions in one reducer, the component dispatches actions). Criteria: where the five transitions live; how the per-item `idle → loading → success/error` lifecycle is expressed; how the update logic is unit-tested without React (TASK F8 requires reducer tests). Reading: `docs/hooks.md` → Theory (useState / useReducer); react.dev "Comparing useState and useReducer".
+- **Decision & justification:** `useReducer` — "barcha o'zgarishlar bir joyda turadi" (all changes live in one place).
+- **Concepts explained:** A collection with a per-item lifecycle; actions as descriptions of "what happened".
+- **TODO:**
+  - Model the types (`SavedLocation` with its fixed shape, `Status`, the action union).
+  - Decide where the reducer file lives.
+  - Write the reducer and its tests.
+  - Still open: `tempC` vs °F for imperial locations.
+
+## 2026-12-14 — Saved-location types (first draft)
+
+- **Did:**
+  - Added `types/Status.ts` (`'idle' | 'loading' | 'success' | 'error'`) and `types/SavedLocation.ts`.
+  - Renamed `Unit` to `Units` to match the TASK name, but only partly: `api/openMeteo.ts`, `components/SearchBar.tsx` and `utils/isUnit.ts` still import `Unit` (3 TS errors).
+  - In `SavedLocation.weather`: the field is spelled `fethedAt` (typo) and typed `string`, while TASK fixes `fetchedAt: number`.
+  - Format fails on 3 files.
+  - Also, unrelated: `SearchBar` got CSS class names and the Search button moved after the select.
+- **Options considered:** Reuse the existing units type or create a new one; `Status` as a separate type or inline. Criteria: TASK's fixed shape; whether the reducer reuses `Status`.
+- **Decision & justification:** Reuse the existing type, renamed to `Units` to match TASK. `Status` gets its own file. Declined by student — no reason given. Justification still owed.
+- **Concepts explained:** —
+- **TODO:** Finish the rename. Fix `fetchedAt` (name and `number` type). Run `pnpm format:fix`. Next: the action union.
+
+## 2026-12-14 — Where the reducer and its action type live
+
+- **Did:** Decision only. Also fixed the `fetchedAt` typo, so `SavedLocation` now matches the TASK shape exactly and tsc is clean.
+- **Options considered:** Action type in `src/types/` (consistent with the by-type structure) vs next to or inside the reducer (colocation). Criteria: who uses the type (reducer, dispatching components, tests); the earlier `ApiUnit` precedent ("only used by one module → keep it local"); where the reducer file itself lives.
+- **Decision & justification:** The action type lives in the reducer file; reducers go in a new `src/reducers/` folder. Declined by student — no reason given. Justification still owed.
+- **Concepts explained:** Discriminated unions (shown with a counter action example, not the task).
+- **TODO:** Fill in the actions table (a `type` name and payload for add / remove / refetch start / success / error), then write the action union.
+
+## 2026-12-14 — Saved-locations action payloads
+
+- **Did:** Planning only. The student defined what each action carries:
+  - add: the whole `SavedLocation`;
+  - remove: `id`;
+  - refetch start: `id`;
+  - refetch success: `id` + `weather`;
+  - refetch error: `id` + `error`.
+- **Options considered:** —
+- **Decision & justification:** Payloads as listed above (the student's own table). Action `type` names not chosen yet.
+- **Concepts explained:** Actions describe "what happened" and carry only the data the reducer needs. `id` is the unique key for per-item updates.
+- **TODO:** Name the five action types and write the action union in `src/reducers/`.
+
+## 2026-12-14 — Reducer naming
+
+- **Did:** Decision only.
+- **Options considered:** Conventions shown as facts: `<state>Reducer` for the function and file (camelCase, like `useWeather.ts`); a matching `<State>Action` type; action `type` names in event style (past tense, as in react.dev) vs command style (`'add'` / `'ADD_TASK'`, old Redux). Reading: react.dev "Extracting State Logic into a Reducer".
+- **Decision & justification:** Function and file `savedLocationsReducer` (`src/reducers/savedLocationsReducer.ts`), type `SavedLocationsAction`, action types in event style. Declined by student — no reason given. Justification still owed.
+- **Concepts explained:** Naming conventions for reducers and actions.
+- **TODO:** Write the `SavedLocationsAction` union (five event-style types with the agreed payloads).
+
+## 2026-12-14 — `savedLocationsReducer` first draft
+
+- **Did:** Added `src/reducers/savedLocationsReducer.ts` with four command-style actions: `ADD_LOCATION` (a whole location), `REMOVE_LOCATION` (an id), `UPDATE_LOCATION` (a whole replacement location) and `SET_LOCATIONS` (a whole array). Each action carries a generic `payload`, and there is a `default` branch. tsc, lint and format are clean.
+
+  The draft differs from the decisions logged earlier today:
+  - event-style names were chosen, but the draft uses command style;
+  - five actions were planned (refetch start / success / error with an id plus data), but the draft has a generic `UPDATE_LOCATION` and an extra `SET_LOCATIONS`.
+
+  With `UPDATE_LOCATION`, the `status` transitions would be computed outside the reducer.
+
+- **Options considered:** —
+- **Decision & justification:** Pending. The student is asked to either keep the draft (and log why, since it changes the earlier decisions) or align it with the planned five event-style actions. The purpose of `SET_LOCATIONS` was also asked.
+- **Concepts explained:** —
+- **TODO:** Reconcile the draft with the decisions. Reducer tests.
+
+## 2026-12-14 — Reducer draft vs earlier decisions: deferred
+
+- **Did:** No code change.
+- **Options considered:** 1) align the draft with the planned five event-style actions; 2) keep the draft and log why the earlier decisions changed. Also asked: the purpose of `SET_LOCATIONS`.
+- **Decision & justification:** Deferred by student ("keyin javob beraman" — I'll answer later), to work on the `SavedLocations` component first. Revisit before wiring refetch into the reducer.
+- **Concepts explained:** —
+- **TODO:** Answer the reducer question and the `SET_LOCATIONS` question.
+
+## 2026-12-14 — Where the saved-locations state lives
+
+- **Did:** Decision only.
+- **Options considered:** `useReducer` in `App` (the common parent) vs inside `SavedLocations`. Criteria: who changes the list (Save next to the search result in `App`; Remove and Refetch on each item in `SavedLocations`); lifting state up to the nearest common parent (the same reasoning as for the `SearchBar` state).
+- **Decision & justification:** `App` — "ikkalasi ham ishlatadi" (both of them use it).
+- **Concepts explained:** Lifting state up to the nearest common parent.
+- **TODO:** Decide the `SavedLocations` props (list plus callbacks), what each item shows, and the empty state. `App` will grow, and the `max-lines-per-function` warning is already present.
+
+## 2026-12-14 — `SavedLocations` props
+
+- **Did:** `SavedLocations` is now stateless. Its props are `locations: SavedLocation[]`, `onRemoveLocation(id)` and `onReFreshLocation(location)`. Items are keyed by `id` and rendered as `<div>`s with the name plus Refresh and Remove buttons. `App` renders it with placeholder props (`[]` and no-op callbacks). Format fails on `App.tsx` and `SavedLocations.tsx` (double quotes). `max-lines-per-function` on `App` is now 58.
+- **Options considered:** Props shape: the list plus `on...` callbacks, the same pattern as `SearchBar`. What the callbacks pass (an `id` vs the whole location).
+- **Decision & justification:** `locations`, `onRemove(id)` and `onRefetch(id)` as stated by the student. The code differs: the refetch callback is named `onReFreshLocation` and passes the whole location. Asked which one is intended.
+- **Concepts explained:** —
+- **TODO:**
+  - Decide whether the refetch callback passes an `id` or the whole location, and fix the casing of its name.
+  - Use semantic list markup (TASK: "displayed as a list").
+  - Decide what each item shows and the empty state.
+  - Run `pnpm format:fix`; set up the editor formatter.
+
+## 2026-12-14 — `SavedLocations` props fixed
+
+- **Did:** The refetch callback now passes `id` (matching the student's stated plan). Items are rendered as `<ul>`/`<li>`. Formatting fixed. tsc, format and tests are clean; lint shows only `max-lines-per-function` on `App`.
+- **Options considered:** Refetch callback passes an `id` vs the whole location (criterion: what `App` needs for the refetch, and where it gets it).
+- **Decision & justification:** `id` — follows the student's earlier plan ("onRefetch(id)"); no new reason given.
+- **Concepts explained:** Semantic list markup helps screen readers and `getAllByRole('listitem')` in tests.
+- **TODO:**
+  - The callback name is still `onReFreshLocation` (casing, and "refresh" vs TASK's "refetch").
+  - Decide what each item shows per `status` and the empty state.
+
+## 2026-12-14 — Where the Save button lives
+
+- **Did:** Decision only.
+- **Options considered:** 1) inside `WeatherCard` via an `onSave` prop; 2) in `App`, next to the card; 3) in `SearchBar`. Criteria: the button shows only when there is a result; where the data to build a `SavedLocation` lives (`App`); whether Save belongs to the search or to the result; reuse of `WeatherCard` elsewhere. Reading: TASK F4 line 76.
+- **Decision & justification:** 1 — "Save natijaga tegishli" (Save belongs to the result).
+- **Concepts explained:** The callback-prop pattern: a child reports an event and the parent owns the state change.
+- **TODO:**
+  - Add `onSave` to `WeatherCard`.
+  - In `App`, build a `SavedLocation` from `geocodingData`, `weatherData` and `unit` (`id`, `status`, `fetchedAt`), then dispatch the add action.
+  - Resolve the open `tempC` question (the value is °F for imperial).
+  - The student has not yet explained back the difference between a reducer and `useReducer`.
+
+## 2026-12-15 — `WeatherCard` Save button
+
+- **Did:** `WeatherCard` takes `onSaveLocation: () => void` (no arguments; `App` builds the location) and renders a "Save Location" button. The four display props are now grouped in a `cardData` object, which changes the earlier "separate props" choice; no reason given. `App` has a placeholder `handleSaveLocation` that only `console.log`s. tsc, format and tests are clean. Lint warnings: `max-lines-per-function` (61) and `consistent-function-scoping` (the placeholder captures nothing yet).
+- **Options considered:** Does `onSave` pass data, or does `App` build the object? Criterion: the card does not know the coordinates, units or id.
+- **Decision & justification:** No arguments; `App` builds the `SavedLocation` (follows from the guiding question; no separate reason given).
+- **Concepts explained:** —
+- **TODO:**
+  - Replace the `console.log` (TASK: clean console).
+  - Map each `SavedLocation` field to its source.
+  - Decide `tempC`.
+  - Wire `useReducer` in `App`.
+
+## 2026-12-15 — `useLocalStorage` first draft (review)
+
+- **Did:** The student added `hooks/useLocalStorage.ts`, a generic `useLocalStorage<T>(key, initialValue, validate?)`, plus new files not discussed beforehand:
+  - `SavedLocations` was split into `SavedLocationList` and `SavedLocationItem`;
+  - `hooks/useSavedLocations.ts` is an empty stub.
+
+  The hook reads storage lazily through `readValue` (`JSON.parse`, an optional type-guard validator, falling back to `initialValue`), re-reads when `key` changes by calling `setState` during render, and writes in an effect.
+
+  Review findings:
+  - the hook returns nothing, and there is no setter (`SetValue` and `useCallback` are left unused);
+  - both catch blocks are empty, with an unused `error`;
+  - without `validate` the value is an unchecked `as T` cast;
+  - format fails (double quotes).
+
+  tsc and lint fail, partly in `SavedLocationList` (callbacks not passed to the items).
+
+- **Options considered:** —
+- **Decision & justification:** Unresolved (not the student's call yet): the hook's API was not discussed before the code was written. The student is asked to explain the key-change block and to decide the return shape, the failure policy and whether `validate` is optional.
+- **Concepts explained:** —
+- **TODO:** The student explains `state.key !== key` in their own words. Decide: return shape, catch policy (TASK: clean console), required vs optional validation. Fix the `SavedLocationList` errors.
+
+## 2026-12-15 — Note
+
+- **Note:** The student asked for help writing `useLocalStorage` "without asking questions" ("savol so'rayvermasdan"). Declined: the hook's design choices stay the student's. Continued coaching with a shorter, concrete checklist: mechanical fixes listed directly, and only one design question.
+
+## 2026-12-15 — `useLocalStorage`: effect deps and write-failure policy
+
+- **Did:** The effect that writes to `localStorage` now depends on `[key, value]`. The catch block throws `new Error("")`, which lint flags: the `error` parameter is unused (error), and the original error is not passed as `cause` (warning).
+- **Options considered:** What to do when `setItem` fails (quota exceeded, storage blocked):
+  1. stay silent, with an explanatory comment;
+  2. return an `error` state from the hook;
+  3. `console.warn`;
+  4. rethrow a meaningful error for an Error Boundary to catch.
+
+  Criteria: can the user keep working, since the value still lives in state? Who should learn about the failure: the user, the developer, or no one? Should the hook decide, or the caller? Reading: `docs/hooks.md` (Custom Hooks), and the Error Boundary link in `docs/README.md`.
+
+- **Decision & justification:** Declined by student: chose option 4 (rethrow) but gave no reason. The justification is still owed.
+- **Concepts explained:**
+  - A reactive value read inside an effect belongs in its deps; globals do not.
+  - An error thrown in an effect propagates to the nearest Error Boundary; with no boundary yet (F7), the whole app unmounts.
+  - `no-unused-vars` on a catch parameter, and `preserve-caught-error`: rethrow using `{ cause }`, with a message that includes the key.
+- **TODO:** Fix the catch per lint; give a one-line reason; explain the `state.key !== key` block; write the setter (`useCallback` needs deps); pass the callbacks into `SavedLocationList`; run `pnpm format:fix` (double quotes).
+
+## 2026-12-15 — Tuple return types for `useLocalStorage` and `useSavedLocations`
+
+- **Did:** The student wrote the `useLocalStorage` setter (functional `setState`, `useCallback` with `[]`) and added a first `useSavedLocations` (`useLocalStorage` + `useReducer`, synced by an effect). They fixed TS2345/TS2349: an explicit `[T, SetValue<T>]` return type in `useLocalStorage`, and `as const` in `useSavedLocations`. Format is clean.
+- **Options considered:** `as const` vs an explicit tuple return type. Both are valid, and the student used one of each.
+- **Decision & justification:** Mechanical type fix, not a design decision.
+- **Concepts explained:** An array literal is inferred as `(A | B)[]` and loses each position's type; a tuple (`[A, B]`) keeps them, the same way `useState` does.
+- **TODO:**
+  - The student explains array vs tuple in their own words.
+  - The error message is still empty.
+  - `instanceof Function` lint warning.
+  - Two copies of the list (`useLocalStorage` state + reducer state, synced by an effect): the student should describe that flow.
+  - Persisted `loading` statuses after reload.
+  - The reducer is still deferred against the event-style actions.
+  - `SavedLocationList` does not use its callbacks.
+
+## 2026-12-15 — `useLocalStorage` setter: narrowing the updater function
+
+- **Did:** `next instanceof Function` was replaced with `typeof next === 'function'`, satisfying the `no-instanceof-builtins` lint. That change caused TS2349: generic `T` may itself be a function, so the type narrows to `((prev: T) => T) | (T & Function)`.
+- **Options considered:**
+  1. an `as` cast at the call site;
+  2. a type predicate helper, the same pattern as `isUnit.ts`.
+
+  Criteria: readability; reuse; asserting to TS vs proving it to TS. `any` is ruled out.
+
+- **Decision & justification:** Declined by student: chose option 2 (type predicate) but gave no reason. The justification is still owed.
+- **Concepts explained:**
+  - `instanceof` is realm-dependent: it fails across iframes. `typeof` is not.
+  - Generic `T` and the `T & Function` constituent.
+  - Functions do not survive `JSON.stringify`, so in practice `T` is never a function here, but TS cannot know that.
+- **TODO:** Write the predicate at module level and use it in the setter; fill in the empty error message.
+
+## 2026-12-15 — `useLocalStorage`: `isUpdater` predicate done
+
+- **Did:** A module-level `isUpdater<T>(value: T | ((prevValue: T) => T)): value is (prevValue: T) => T` (a `typeof` check) is used in the setter. `useLocalStorage.ts` now passes tsc, lint and format. The coach gave the predicate signature directly after the student was stuck three times; it is a mechanical type fill-in, not a design choice. The rethrow message is now `'The key is not found!'`, which does not describe a failed `setItem`.
+- **Options considered:** — (follow-up to the previous entry)
+- **Decision & justification:** Justification for option 2 is still owed (see the previous entry).
+- **Concepts explained:** A predicate's input type vs its `is` type; why `value is T` narrows nothing; an inner generic `<T>` shadows the outer `T`; a module-level helper is not recreated on each render.
+- **TODO:**
+  - Make the error message accurate.
+  - The student explains `value is ...`, array vs tuple, and when `instanceof` fails.
+  - The `useSavedLocations` flow question.
+  - `SavedLocationList` callbacks.
+
+## 2026-12-15 — Large change set reviewed (search, saved list, Error Boundary)
+
+- **Did:** Between two reviews, a large set of code appeared at once:
+  - `useWeatherSearch`: one hook doing geocoding + weather, retried via a `request.id`; it replaces `useGeocoding`/`useWeather` in App, though those files remain.
+  - A rewritten event-style reducer (`add`/`remove`/`refetch`/`fetchSuccess`/`fetchError`) with `update()` and `sameCoordinates`.
+  - `SavedLocationList`/`Item` now receive `dispatch` instead of the agreed `onRemove`/`onRefetch` callbacks.
+  - `ErrorBoundary` wrapping `<App/>` in `main.tsx`, plus `CrashTestButton`.
+  - `WeatherSummary`, `utils/weather.ts` (WMO labels, °C→°F), and `UserFacingError` and `Place` in the API layer.
+
+  The `AI-COACH-RULES` block in `main.tsx` is intact.
+
+  Review findings:
+  - tsc fails in 3 places (old hooks, `SearchBar.test`).
+  - Lint error `set-state-in-effect` in `useWeatherSearch`.
+  - Weather is always fetched with `unit: 'imperial'` but stored as `tempC` and converted °C→°F again.
+  - `fetchedAt` is taken from `current_units.time`, the unit string, not a time.
+  - `refetch` only sets `loading`; nothing performs the fetch, so items stay loading.
+  - `loading` statuses are persisted to localStorage.
+
+- **Options considered:** none were presented for these steps before the code was written.
+- **Decision & justification:** Unresolved (not student's call yet). The decisions behind these steps were not made through the log:
+  - one combined search hook vs two;
+  - Error Boundary placement and fallback;
+  - `dispatch` prop vs the previously chosen callbacks;
+  - `tempC` storage;
+  - how a per-item refetch is executed.
+
+  The student is asked to walk through and justify them before more feature work.
+
+- **Concepts explained:** —
+- **TODO:**
+  - Fix the tsc and lint errors.
+  - Decide and justify the five points above.
+  - Explain-backs are still owed: tuple vs array, `value is`, the key-sync block.
+  - The `useLocalStorage` error message says "read config file" while it writes.
+
+## 2026-12-15 — `useWeatherSearch` now takes the unit
+
+- **Did:** `SearchRequest` gained `unit`, which is passed to `fetchWeatherData` instead of the hard-coded `'imperial'`. Lint now warns that `unit` is missing from the effect deps. The double conversion remains: the API value in the chosen unit is stored as `tempC` and converted °C→°F again in `formatTemperature`. The `set-state-in-effect` error, the 3 tsc errors, `fetchedAt` and refetch execution are unchanged. The reducer is unchanged.
+- **Options considered:** —
+- **Decision & justification:** Unresolved (not student's call yet): the `tempC` storage decision is still to be made.
+- **Concepts explained:** Every value read inside an effect belongs in its deps.
+- **TODO:** The student still owes an explanation of `update()` in the reducer. The previous entry's list stands.
+
+## 2026-12-15 — Temperature unit handling (`tempC`)
+
+- **Did:** `unit` was added to the `useWeatherSearch` effect deps. `WeatherSummary` now renders `weather.tempC` as-is (the °C→°F conversion was dropped from display). The `units` prop is now unused (a tsc/lint error), so no °F/°C symbol is shown.
+- **Options considered:**
+  - a) always request °C and convert only for display;
+  - b) request the selected unit and display it as-is.
+
+  Criteria: what happens if a saved location's unit changes later; what the name `tempC` promises; the `SavedLocation` fields in `docs/TASK.md`.
+
+- **Decision & justification:** Declined by student: implemented option b without stating it or giving a reason. The justification is still owed. The field is still named `tempC` although it may hold °F.
+- **Concepts explained:** One place must own the unit conversion; otherwise the value is converted twice.
+- **TODO:**
+  - Show the unit symbol (use or remove the `units` prop).
+  - Reconsider the `tempC` naming against TASK.md.
+  - The `update()` explanation is still owed (asked 3 times).
+  - `set-state-in-effect`, the 3 tsc errors, `fetchedAt`, refetch execution.
+
+## 2026-12-15 — Unit symbol added via `Weather.symbol`
+
+- **Did:** The student added `symbol: data.current_units.temperature_2m` to `Weather` and renders `{tempC} {symbol}`. The `units` prop was dropped from the `WeatherSummary` destructuring. tsc and lint are now clean for this file. `openMeteo.ts` fails format (double quotes). The coach pointed the student to `docs/TASK.md` (lines 84–93): the stored `SavedLocation.weather` shape is fixed as `{ tempC: number; code: number; fetchedAt: number }`, and `units` is already stored per location. The current `Weather` adds `symbol` and makes `fetchedAt` a string.
+- **Options considered:** Keep the `symbol` field, or derive the symbol from `units`. This is constrained by the fixed shape in TASK.md.
+- **Decision & justification:** Unresolved (pending): the student is to reconcile `Weather` with the fixed TASK.md shape and revisit the a/b temperature choice in light of `tempC`.
+- **Concepts explained:** Spec-fixed data shapes; derived vs stored values.
+- **TODO:**
+  - Align `Weather` with TASK.md.
+  - `pnpm format:fix`.
+  - The `update()` explanation is still owed.
+  - `set-state-in-effect`, the 3 tsc errors, refetch execution.
+
+## 2026-12-15 — Unit symbol derived from `units`; `useWeather` adapted
+
+- **Did:**
+  - `symbol` was removed from `Weather`. `WeatherSummary` now derives the symbol from the `units` prop (`metric` → °C, else °F).
+  - `useWeather.ts` was fixed (the `Units` import and its type after the API change) and kept rather than deleted, although nothing imports it.
+  - `useGeocoding.ts` still fails tsc.
+  - Format fails in `openMeteo.ts` and `WeatherSummary.tsx`.
+  - `fetchedAt` is still `string` from `current_units.time`. The spec (`docs/TASK.md`) says `fetchedAt: number`.
+- **Options considered:**
+  - Store the symbol, or derive it from `units`.
+  - Delete the unused `useWeather`/`useGeocoding`, or adapt them.
+- **Decision & justification:** Declined by student:
+  - derived the symbol from `units`, after first arguing `units` is not a symbol, but gave no final reason;
+  - chose to adapt `useWeather` rather than delete it, also without a reason.
+
+  Justifications are still owed.
+
+- **Concepts explained:**
+  - `fetchedAt` in the spec is a client timestamp (ms, `Date.now()`), distinct from Open-Meteo's `current.time` (the observation time, GMT, with no `Z`, so `new Date()` parses it as local time).
+  - Formatting with `toLocaleTimeString` / `Intl.DateTimeFormat`; `formatTime(timestamp: number)` already exists in `utils/weather.ts`.
+- **TODO:**
+  - Make `fetchedAt` a number per the spec and format it for display.
+  - `useGeocoding` tsc errors.
+  - `pnpm format:fix`.
+  - `set-state-in-effect` in `useWeatherSearch`.
+  - `SearchBar.test`.
+  - The `update()` explanation and the `tempC` question are still owed.
+
+## 2026-12-15 — `fetchedAt` aligned with the spec
+
+- **Did:** `Weather.fetchedAt` is now `number`, set to `Date.now()` in `fetchWeatherData`, matching `docs/TASK.md`. The `useGeocoding` tsc errors are gone. Format is clean. `WeatherSummary` still renders the raw number ("Updated 1765…"); `formatTime` is unused. Remaining: the `SearchBar.test.tsx` tsc error and the `set-state-in-effect` lint error in `useWeatherSearch`.
+- **Options considered:** Show the fetch time or not; if shown, which time (`fetchedAt` vs the API's `current.time`). The coach stated the TASK.md fact that showing a time is not required; storing `fetchedAt: number` is.
+- **Decision & justification:** Declined by student: set `fetchedAt` to the client timestamp but gave no reason, and has not yet said whether to display it.
+- **Concepts explained:** —
+- **TODO:**
+  - Decide whether to display the time, and format it or remove the line.
+  - `set-state-in-effect`.
+  - `SearchBar.test`.
+  - Refetch execution.
+  - The `update()` explanation and justifications are still owed.
+
+## 2026-12-15 — Lint fixes: reducer negated conditions, `set-state-in-effect` in `useWeatherSearch`
+
+- **Did:**
+  - Flipped `!==` ternaries to `===` in the reducer's `fetchSuccess`/`fetchError` (`no-negated-condition`).
+  - Moved the loading `setState(prev => ...)` inside the async IIFE in `useWeatherSearch`, the same pattern as `useWeather`.
+
+  Lint now has 0 errors; only the `max-lines-per-function` warnings remain (App, SearchBar). Format is clean. The remaining tsc error is in `SearchBar.test.tsx` (old props).
+
+- **Options considered:** Mechanical lint fixes, not design decisions.
+- **Decision & justification:** n/a for the mechanics. Still owed by the student:
+  - why `fetchSuccess`/`fetchError` only apply while `loading`;
+  - what `update()`/`changed` do;
+  - why `setState(prev => ...)` keeps `prev.result`;
+  - the time-display decision.
+- **Concepts explained:**
+  - A negated ternary with swapped branches has the same logic.
+  - Lint flags a synchronous `setState` in the effect body; the code runs synchronously until the first `await`.
+- **TODO:**
+  - Fix `SearchBar.test.tsx`.
+  - Refetch execution (nothing performs the fetch after `refetch`).
+  - Persisted `loading` statuses.
+  - The explanations above.
+
+## 2026-12-15 — End of session: open decision points
+
+- **Did:** The session was paused at the student's request (tired; to continue tomorrow). Lint has 0 errors and format is clean. The only tsc error is in `SearchBar.test.tsx` (old props). The student commits and pushes the work themselves.
+- **Options considered:** —
+- **Decision & justification:** Open decision points:
+  - **`useState` vs `useReducer`:** decided (`useReducer`). The reducer was later rewritten to event-style actions.
+  - **Error Boundary design:** Unresolved (not student's call yet). The boundary wraps the whole `<App/>` in `main.tsx` with a Crash button, but placement, fallback and recovery were never discussed.
+  - **Testing strategy:** Unresolved (not reached). `SearchBar.test.tsx` is broken and has no assertions; F8 has not started.
+  - **Custom-hook boundary:** partly done (`useLocalStorage`, `useSavedLocations`, `useWeatherSearch`). Deferred by student: one search hook vs the old `useGeocoding`/`useWeather`, which are kept unused. Revisit tomorrow.
+  - **`useEffect` correctness:** abort and cleanup are in place for search. Per-item refetch is Unresolved: `refetch` sets `loading`, but nothing performs the fetch.
+  - **Time display:** Deferred by student; revisit tomorrow.
+- **Concepts explained:** —
+- **TODO (tomorrow):**
+  - Answer the owed explanations:
+    - `update()`/`changed`;
+    - why success/error only apply while `loading`;
+    - `prev.result`;
+    - array vs tuple;
+    - `value is`;
+    - the key-sync block.
+  - Fix `SearchBar.test.tsx`.
+  - Design the refetch execution.
+  - Persisted `loading` statuses.
+  - Error Boundary decisions.
+  - Tests (F8).
+
+## 2026-12-15 — App split into `App` + `Main`
+
+- **Did:** To get under `max-lines-per-function`, the student moved the state, handlers and main markup from `App` into a new `components/Main.tsx`. `App` keeps the header, `<Main/>` and the footer with `CrashTestButton`. `Main` is now 63 lines, which is a lint **warning**, not an error. `pnpm lint` and `pnpm format` both exit 0, so the pre-commit hook passes.
+- **Options considered:** How to reduce component size: extract the logic into a custom hook, or split the UI into smaller components. Criteria: what belongs together, and what is testable in isolation. Reading: `docs/hooks.md` → Custom Hooks.
+- **Decision & justification:** Deferred by student; revisit tomorrow.
+- **Concepts explained:** A lint warning does not block the commit, only errors do. Moving code to another component relocates the size problem instead of solving it.
+- **TODO:** Decide how to shrink `Main`. Remove the stale placeholder comment in `App.tsx`.

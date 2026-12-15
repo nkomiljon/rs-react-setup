@@ -1,55 +1,39 @@
-import { type FormEvent } from 'react';
-import { UNITS, type Unit } from '../types/Units';
-import { isUnit } from '../utils/isUnit';
+import { useState, type FormEvent } from 'react';
+import { type Units } from '../types/Units';
+import { SearchBarInput } from './SearchBarInput';
+import { SearchBarSelect } from './SearchBarSelect';
 
 export interface SearchBarProps {
-  value: string;
-  unitValue: Unit;
-  onCityChange: (city: string) => void;
-  onUnitsChange: (unit: Unit) => void;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
+  unitValue: Units;
+  onSearch: (city: string) => void;
+  onUnitsChange: (unit: Units) => void;
+  isLoading: boolean;
 }
 
-export const SearchBar = ({
-  value,
-  unitValue,
-  onCityChange,
-  onUnitsChange,
-  onSubmit,
-}: SearchBarProps) => {
+export const SearchBar = ({ unitValue, onSearch, onUnitsChange, isLoading }: SearchBarProps) => {
+  const [query, setQuery] = useState('');
+  const trimmed = query.trim();
+
+  const onChange = (value: string) => {
+    setQuery(value);
+  };
+
+  const handleSubmit = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!trimmed || isLoading) return;
+    onSearch(trimmed);
+  };
+
   return (
     <div className="search-bar">
-      <form onSubmit={onSubmit}>
-        <div>
-          <label htmlFor="city-input">City:</label>
-          <input
-            type="text"
-            id="city-input"
-            placeholder="Enter city name"
-            value={value}
-            onChange={(e) => onCityChange(e.target.value)}
-          />
+      <form className="search-form" onSubmit={handleSubmit}>
+        <div className="search-bar-container">
+          <SearchBarInput query={query} onChangeQuery={onChange} />
+          <SearchBarSelect unitValue={unitValue} onUnitsChange={onUnitsChange} />
+          <button className="search-button" type="submit" disabled={!trimmed || isLoading}>
+            {isLoading ? 'Searching…' : 'Search'}
+          </button>
         </div>
-        <button type="submit">Search</button>
-
-        <select
-          name="units"
-          id="units-select"
-          aria-label="Select units"
-          onChange={(e) => {
-            const selected = e.target.value;
-            if (isUnit(selected)) {
-              onUnitsChange(selected);
-            }
-          }}
-          value={unitValue}
-        >
-          {UNITS.map((unit) => (
-            <option key={unit} value={unit}>
-              {unit.charAt(0).toUpperCase() + unit.slice(1)}
-            </option>
-          ))}
-        </select>
       </form>
     </div>
   );

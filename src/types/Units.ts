@@ -1,2 +1,2 @@
 export const UNITS = ['imperial', 'metric'] as const;
-export type Unit = (typeof UNITS)[number];
+export type Units = (typeof UNITS)[number];
